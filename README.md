@@ -1,6 +1,27 @@
 # Glovo Skill and MCP
 
-Open Claude and Codex integration for personalized live Glovo suggestions, saved delivery locations, stores, products and modifiers, authenticated order analysis, repeat planning, and real basket preparation. It has no checkout, payment, delivery-slot booking, or order-placement tool. Browser use is limited to explicit session bootstrap; every suggestion, location, catalog, history, research, repeat-plan, and basket operation uses Glovo HTTP APIs through MCP.
+Open Claude, Codex, and ChatGPT Work integration for personalized Glovo research, authenticated order analysis, and carefully bounded basket preparation. It never authorizes checkout, payment, delivery-slot booking, or order placement.
+
+The project supports two independent execution and authentication modes:
+
+- **Local MCP (Claude Code, Claude Desktop, or Codex):** suggestions, locations, catalogs, history, repeat plans, and basket operations use Glovo HTTP APIs through MCP. Browser use is limited to explicit session bootstrap. The MCP stores its own access/refresh-token session in plugin data or `~/.glovo/session.json`.
+- **ChatGPT Work Mode:** when an authenticated persistent Cloud Browser is available, ChatGPT can use the Glovo website to read the signed-in profile, past orders, and current store/menu data. Secure `browserAuth` handles interactive sign-in without exposing credentials, cookies, access tokens, or refresh tokens to the model.
+
+These auth scopes are deliberately separate. A Cloud Browser login does not create, update, or authorize the local MCP session, and it does not transfer authentication to Claude or a local Codex process. Glovo currently exposes no WebMCP surface on the website, so Work Mode uses the rendered site through the host browser capability rather than the MCP server in this repository.
+
+## Use in ChatGPT Work Mode
+
+Ask ChatGPT to open Glovo with its authenticated Cloud Browser. On first use, or after the browser session expires, complete Glovo sign-in through the secure `browserAuth` prompt. The persistent browser profile retains the resulting site session; opening a fresh tab should show the signed-in profile and past orders without another login.
+
+The default Work Mode path is read-only:
+
+- read the profile and saved delivery context;
+- inspect past orders and their visible items, totals, and timestamps;
+- inspect current stores, menus, products, prices, options, and availability.
+
+Browser basket changes are real account mutations. Make them only after the user explicitly approves the exact products, quantities, and visible options, then re-read the basket and report the verified result. Never proceed to checkout, choose payment, book a delivery slot, place an order, or submit payment details. If the current browser session cannot be refreshed by the site, invoke secure `browserAuth` again; do not extract or copy browser secrets into `session.json` or any file.
+
+Work Mode browser access is an additional route, not a replacement for the direct-API MCP below. The MCP remains the richer option for structured personalized suggestions, cursor-correct history analysis, repeat planning, and verified basket tooling.
 
 ## Install in Claude Code
 
