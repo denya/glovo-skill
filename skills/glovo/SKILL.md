@@ -1,21 +1,42 @@
 ---
 name: glovo
-description: Use the local Glovo MCP server for personalized live suggestions, Glovo stores and products, authenticated order analysis, repeat planning, and explicitly approved basket preparation.
+description: Use Glovo through the local direct-API MCP or ChatGPT Work's authenticated Cloud Browser for live stores, products, order history, personalized suggestions, and explicitly approved basket preparation.
 ---
 
 # Glovo
 
-This skill wraps the bundled `glovo` MCP server.
+This skill supports two independent routes:
+
+- **Local MCP:** use the bundled `glovo` MCP server for structured direct-API access in Claude or Codex.
+- **ChatGPT Work Mode:** when a persistent authenticated Cloud Browser is available, use the Glovo website for profile, past-order, and current store/menu reads.
+
+Choose the route actually available in the current environment. Do not claim that one route authorizes the other.
 
 ## Safety
 
 - Do not checkout, pay, place an order, or submit payment details; the server exposes no checkout tool.
 - Do not add, remove, set quantity, repeat, or reorder unless the user explicitly asks for a real basket change.
-- Session state lives in plugin data or `~/.glovo/session.json`; never print or commit it.
-- Browser automation is allowed only for optional `glovo_login` / session establishment. Do not drive, tap, or scrape Chrome for store search, product lookup, order history, stats, reorder preview, basket operations, or E2E verification; use `GlovoClient` API/MCP HTTP tools with the saved access/refresh token.
+- Local MCP session state lives in plugin data or `~/.glovo/session.json`; never print or commit it.
+- Browser credentials, cookies, access tokens, and refresh tokens are unavailable to the model. Never attempt to expose, copy, export, or persist them outside the browser profile.
+- The Cloud Browser profile and local MCP session are separate auth scopes. Browser login does not authorize `~/.glovo/session.json` or transfer auth to Claude/Codex.
+- In local MCP mode, browser automation is allowed only for optional `glovo_login` / session establishment. Do not drive, tap, or scrape Chrome for store search, product lookup, order history, stats, reorder preview, basket operations, or E2E verification; use `GlovoClient` API/MCP HTTP tools with the saved access/refresh token.
+- In ChatGPT Work Mode, the host Cloud Browser may navigate the rendered Glovo site. Glovo currently exposes no WebMCP surface there. Default to read-only inspection. Treat every basket edit as a real mutation: obtain explicit approval for the exact change immediately before acting, then verify the resulting basket in the UI.
+
+## ChatGPT Work Mode
+
+Use this route only when the current environment exposes a persistent authenticated Cloud Browser:
+
+1. Open Glovo in the Cloud Browser. If sign-in is required, invoke secure `browserAuth` and let the user complete it; do not ask for credentials in chat.
+2. Confirm the session by checking that a fresh Glovo tab can see the signed-in profile and past orders.
+3. Use the rendered site for read-only profile, saved-delivery context, past-order, and current store/menu/product questions.
+4. For a requested basket change, show the exact item, quantity, options, and current visible price; obtain explicit approval; perform only that edit; re-open or refresh the basket and report the verified state.
+5. Stop before checkout. Never choose payment, submit payment details, book a delivery slot, or place an order.
+
+The website refreshes its own browser session. If it expires and the site cannot recover it, invoke `browserAuth` again. Do not try to turn browser state into a local MCP token file. The local MCP refresh flow remains independent: `glovo_auth_status` and the saved refresh token are used first, with `glovo_login` only when refresh can no longer restore the session.
 
 ## Route the Task
 
+- In ChatGPT Work Mode with an authenticated Cloud Browser, use the browser route for profile, visible past orders, and current store/menu data. Prefer the local MCP when it is separately installed and authorized and the task needs structured personalized ranking, cursor-correct full-history analysis, repeat planning, or MCP basket tooling.
 - Authentication or expired tokens: use `glovo_auth_status`, then `glovo_login` only if the saved session cannot be refreshed.
 - Saved delivery address or "use my home/current address": use `glovo_get_saved_locations` first. If the user gives private address text, pass it as runtime-only `match_text`; do not write it into files. If the user wants to use a saved address, call `glovo_set_location` only with the explicit `set_location_args` returned by the saved-location tool.
 - Public address discovery: use `glovo_search_locations` and `glovo_select_location`.
